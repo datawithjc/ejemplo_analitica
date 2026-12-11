@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Analítica de Datos I | Diagnóstico Operativo Mamonal - UdeC</title>
+  <script src="https://cdn.plot.ly/plotly-2.32.0.min.js"></script>
+  <style>
+    :root {
+      --primary: #1B365D;
+      --accent: #2C7BB6;
+      --danger: #D9534F;
+      --bg: #F4F6F9;
+      --card: #FFFFFF;
+      --text: #1E293B;
+      --muted: #64748B;
+    }
+    * { box-sizing: border-box; font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); }
+    header {
+      background: linear-gradient(135deg, #1B365D 0%, #274C77 100%);
+      color: #fff; padding: 1.2rem 2rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.12);
+    }
+    header h1 { margin: 0; font-size: 1.35rem; letter-spacing: 0.3px; }
+    header p { margin: 0.25rem 0 0; font-size: 0.88rem; opacity: 0.9; }
+    .badge { background: rgba(255,255,255,0.16); padding: 0.4rem 0.85rem; border-radius: 999px; font-size: 0.82rem; font-weight: 600; }
+    .container { max-width: 1320px; margin: 1.5rem auto; padding: 0 1.2rem; }
+    .filters {
+      background: var(--card); padding: 1rem 1.4rem; border-radius: 10px; display: flex; gap: 1.5rem; align-items: center; flex-wrap: wrap;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.06); margin-bottom: 1.2rem;
+    }
+    .filters label { font-weight: 600; font-size: 0.9rem; color: var(--primary); margin-right: 0.5rem; }
+    select { padding: 0.45rem 0.8rem; border: 1px solid #CBD5E1; border-radius: 6px; font-size: 0.9rem; background: #fff; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 1rem; margin-bottom: 1.2rem; }
+    .kpi-card {
+      background: var(--card); padding: 1.1rem 1.3rem; border-radius: 10px; border-left: 5px solid var(--primary);
+      box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+    }
+    .kpi-card.info { border-left-color: var(--accent); }
+    .kpi-card.warn { border-left-color: #E69F00; }
+    .kpi-card.danger { border-left-color: var(--danger); }
+    .kpi-title { font-size: 0.8rem; text-transform: uppercase; color: var(--muted); font-weight: 700; }
+    .kpi-value { font-size: 1.75rem; font-weight: 800; margin: 0.35rem 0; color: var(--text); }
+    .kpi-sub { font-size: 0.8rem; color: var(--muted); }
+    .charts-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.2rem; margin-bottom: 1.2rem; }
+    @media (max-width: 900px) { .charts-grid { grid-template-columns: 1fr; } }
+    .card { background: var(--card); border-radius: 10px; padding: 1.1rem 1.3rem; box-shadow: 0 1px 4px rgba(0,0,0,0.06); }
+    .card h3 { margin: 0 0 0.75rem; font-size: 1rem; color: var(--primary); border-bottom: 1px solid #E2E8F0; padding-bottom: 0.5rem; }
+    .bottom-grid { display: grid; grid-template-columns: 1fr 1.45fr; gap: 1.2rem; }
+    @media (max-width: 950px) { .bottom-grid { grid-template-columns: 1fr; } }
+    table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+    th, td { padding: 0.5rem 0.6rem; text-align: left; border-bottom: 1px solid #E2E8F0; }
+    th { background: #F8FAFC; color: var(--primary); font-weight: 700; position: sticky; top: 0; }
+    .table-wrap { max-height: 310px; overflow-y: auto; }
+    .tag-fail { background: #FEE2E2; color: #991B1B; padding: 2px 7px; border-radius: 4px; font-weight: 600; font-size: 0.76rem; }
+    .tag-ok { background: #DCFCE7; color: #166534; padding: 2px 7px; border-radius: 4px; font-weight: 600; font-size: 0.76rem; }
+    footer { text-align: center; padding: 1.2rem; font-size: 0.82rem; color: var(--muted); }
+  </style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Analítica de Datos I — De los Datos Crudos a la Decisión Operativa</h1>
+    <p>Programa de Administración Industrial | Universidad de Cartagena • Caso: Planta Industrial Mamonal</p>
+  </div>
+  <div class="badge">OA5 • OA7 | RAP1 • RAP4</div>
+</header>
+
+<div class="container">
+  <div class="filters">
+    <div>
+      <label for="turnoFilter">Turno Operativo:</label>
+      <select id="turnoFilter" onchange="updateDashboard()">
+        <option value="Todos">Todos los turnos</option>
+        <option value="Diurno">Diurno</option>
+        <option value="Nocturno">Nocturno</option>
+      </select>
+    </div>
+    <div>
+      <label for="lineaFilter">Línea de Empaque:</label>
+      <select id="lineaFilter" onchange="updateDashboard()">
+        <option value="Todas">Todas las líneas</option>
+        <option value="Línea 1">Línea 1</option>
+        <option value="Línea 2">Línea 2</option>
+      </select>
+    </div>
+    <div style="margin-left:auto; font-size:0.85rem; color:#475569;">
+      <strong>Meta SLA de Despacho:</strong> ≤ 45 min/lote
+    </div>
+  </div>
+
+  <div class="kpi-grid">
+    <div class="kpi-card">
+      <div class="kpi-title">Media Ciclo Total (Trampa del Promedio)</div>
+      <div class="kpi-value" id="kpiMean">--</div>
+      <div class="kpi-sub">Sensible a valores atípicos extremos</div>
+    </div>
+    <div class="kpi-card info">
+      <div class="kpi-title">Mediana Ciclo Total (P50 Robusta)</div>
+      <div class="kpi-value" id="kpiMedian">--</div>
+      <div class="kpi-sub">Representa el comportamiento típico real</div>
+    </div>
+    <div class="kpi-card warn">
+      <div class="kpi-title">Desviación Estándar (Variabilidad)</div>
+      <div class="kpi-value" id="kpiSd">--</div>
+      <div class="kpi-sub">Dispersión operativa del proceso</div>
+    </div>
+    <div class="kpi-card danger">
+      <div class="kpi-title">Sobrecosto Horas Extra (COP)</div>
+      <div class="kpi-value" id="kpiCost">--</div>
+      <div class="kpi-sub" id="kpiSla">Cumplimiento SLA: --</div>
+    </div>
+  </div>
+
+  <div class="charts-grid">
+    <div class="card">
+      <h3>1. Analítica Descriptiva: Distribución de Tiempos por Turno y Línea (Boxplot)</h3>
+      <div id="boxplotChart" style="height:330px;"></div>
+    </div>
+    <div class="card">
+      <h3>2. Analítica Diagnóstica: Alistamiento (Setup) vs. Ciclo Total</h3>
+      <div id="scatterChart" style="height:330px;"></div>
+    </div>
+  </div>
+
+  <div class="bottom-grid">
+    <div class="card">
+      <h3>3. Pareto de Fallas por Impacto Financiero (COP)</h3>
+      <div id="paretoChart" style="height:310px;"></div>
+    </div>
+    <div class="card">
+      <h3>4. Registros Operativos Auditados (24 Lotes)</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th><th>Fecha</th><th>Turno</th><th>Línea</th><th>Setup</th><th>Ciclo</th><th>Falla</th><th>Sobrecosto</th>
+            </tr>
+          </thead>
+          <tbody id="dataTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<footer>
+  Material Didáctico — Primera Sesión: Analítica de Datos I | Prof. Juan Carlos Acosta Jiménez
+</footer>
+
+<script>
+const rawData = [
+  {id:"D-001",fecha:"2026-11-02",turno:"Diurno",linea:"Línea 1",setup:12,ciclo:42,falla:"Ninguna",costo:0},
+  {id:"D-002",fecha:"2026-11-02",turno:"Diurno",linea:"Línea 2",setup:14,ciclo:44,falla:"Ninguna",costo:0},
+  {id:"D-003",fecha:"2026-11-02",turno:"Nocturno",linea:"Línea 1",setup:15,ciclo:47,falla:"Ajuste báscula",costo:35000},
+  {id:"D-004",fecha:"2026-11-02",turno:"Nocturno",linea:"Línea 2",setup:38,ciclo:78,falla:"Falla selladora térmica",costo:185000},
+  {id:"D-005",fecha:"2026-11-03",turno:"Diurno",linea:"Línea 1",setup:11,ciclo:41,falla:"Ninguna",costo:0},
+  {id:"D-006",fecha:"2026-11-03",turno:"Diurno",linea:"Línea 2",setup:13,ciclo:43,falla:"Ninguna",costo:0},
+  {id:"D-007",fecha:"2026-11-03",turno:"Nocturno",linea:"Línea 1",setup:16,ciclo:46,falla:"Ninguna",costo:0},
+  {id:"D-008",fecha:"2026-11-03",turno:"Nocturno",linea:"Línea 2",setup:42,ciclo:84,falla:"Descalibración sensor",costo:210000},
+  {id:"D-009",fecha:"2026-11-04",turno:"Diurno",linea:"Línea 1",setup:10,ciclo:40,falla:"Ninguna",costo:0},
+  {id:"D-010",fecha:"2026-11-04",turno:"Diurno",linea:"Línea 2",setup:15,ciclo:45,falla:"Ninguna",costo:0},
+  {id:"D-011",fecha:"2026-11-04",turno:"Nocturno",linea:"Línea 1",setup:14,ciclo:44,falla:"Ninguna",costo:0},
+  {id:"D-012",fecha:"2026-11-04",turno:"Nocturno",linea:"Línea 2",setup:35,ciclo:75,falla:"Falla selladora térmica",costo:175000},
+  {id:"D-013",fecha:"2026-11-05",turno:"Diurno",linea:"Línea 1",setup:12,ciclo:42,falla:"Ninguna",costo:0},
+  {id:"D-014",fecha:"2026-11-05",turno:"Diurno",linea:"Línea 2",setup:14,ciclo:44,falla:"Ninguna",costo:0},
+  {id:"D-015",fecha:"2026-11-05",turno:"Nocturno",linea:"Línea 1",setup:17,ciclo:48,falla:"Falta insumo etiquetado",costo:45000},
+  {id:"D-016",fecha:"2026-11-05",turno:"Nocturno",linea:"Línea 2",setup:44,ciclo:88,falla:"Falla selladora térmica",costo:230000},
+  {id:"D-017",fecha:"2026-11-06",turno:"Diurno",linea:"Línea 1",setup:11,ciclo:41,falla:"Ninguna",costo:0},
+  {id:"D-018",fecha:"2026-11-06",turno:"Diurno",linea:"Línea 2",setup:13,ciclo:43,falla:"Ninguna",costo:0},
+  {id:"D-019",fecha:"2026-11-06",turno:"Nocturno",linea:"Línea 1",setup:15,ciclo:45,falla:"Ninguna",costo:0},
+  {id:"D-020",fecha:"2026-11-06",turno:"Nocturno",linea:"Línea 2",setup:39,ciclo:81,falla:"Descalibración sensor",costo:195000},
+  {id:"D-021",fecha:"2026-11-07",turno:"Diurno",linea:"Línea 1",setup:12,ciclo:43,falla:"Ninguna",costo:0},
+  {id:"D-022",fecha:"2026-11-07",turno:"Diurno",linea:"Línea 2",setup:14,ciclo:44,falla:"Ninguna",costo:0},
+  {id:"D-023",fecha:"2026-11-07",turno:"Nocturno",linea:"Línea 1",setup:16,ciclo:47,falla:"Ninguna",costo:0},
+  {id:"D-024",fecha:"2026-11-07",turno:"Nocturno",linea:"Línea 2",setup:41,ciclo:85,falla:"Falla selladora térmica",costo:220000}
+];
+
+function mean(arr) { return arr.reduce((a,b)=>a+b,0)/arr.length; }
+function median(arr) {
+  const s = [...arr].sort((a,b)=>a-b);
+  const mid = Math.floor(s.length/2);
+  return s.length % 2 !== 0 ? s[mid] : (s[mid-1]+s[mid])/2;
+}
+function sd(arr) {
+  if (arr.length < 2) return 0;
+  const m = mean(arr);
+  return Math.sqrt(arr.reduce((acc,v)=>acc+Math.pow(v-m,2),0)/(arr.length-1));
+}
+
+function updateDashboard() {
+  const tSel = document.getElementById("turnoFilter").value;
+  const lSel = document.getElementById("lineaFilter").value;
+  const df = rawData.filter(d => (tSel==="Todos" || d.turno===tSel) && (lSel==="Todas" || d.linea===lSel));
+
+  const ciclos = df.map(d=>d.ciclo);
+  const totalCost = df.reduce((a,b)=>a+b.costo,0);
+  const okCount = df.filter(d=>d.ciclo<=45).length;
+
+  document.getElementById("kpiMean").innerText = mean(ciclos).toFixed(1) + " min";
+  document.getElementById("kpiMedian").innerText = median(ciclos).toFixed(1) + " min";
+  document.getElementById("kpiSd").innerText = "± " + sd(ciclos).toFixed(2) + " min";
+  document.getElementById("kpiCost").innerText = "$ " + totalCost.toLocaleString("es-CO");
+  document.getElementById("kpiSla").innerText = `Cumplimiento SLA: ${((okCount/df.length)*100).toFixed(1)}% (${okCount}/${df.length})`;
+
+  // Boxplot
+  const segments = [...new Set(df.map(d => `${d.turno} - ${d.linea}`))];
+  const boxTraces = segments.map(seg => {
+    const sub = df.filter(d => `${d.turno} - ${d.linea}` === seg);
+    return {
+      y: sub.map(d=>d.ciclo),
+      name: seg,
+      type: 'box',
+      boxpoints: 'all',
+      jitter: 0.3,
+      marker: { color: seg.includes("Nocturno - Línea 2") ? '#D9534F' : '#2C7BB6' }
+    };
+  });
+  Plotly.newPlot('boxplotChart', boxTraces, {
+    margin: {t:20, b:40, l:45, r:15},
+    yaxis: {title: 'Minutos'},
+    shapes: [{type:'line', x0:-0.5, x1:segments.length-0.5, y0:45, y1:45, line:{color:'#D9534F', width:2, dash:'dash'}}],
+    showlegend: false
+  }, {responsive: true});
+
+  // Scatter
+  const scatterTraces = segments.map(seg => {
+    const sub = df.filter(d => `${d.turno} - ${d.linea}` === seg);
+    return {
+      x: sub.map(d=>d.setup),
+      y: sub.map(d=>d.ciclo),
+      text: sub.map(d=>`${d.id}: ${d.falla}`),
+      name: seg,
+      mode: 'markers',
+      type: 'scatter',
+      marker: { size: 11, color: seg.includes("Nocturno - Línea 2") ? '#D9534F' : (seg.includes("Nocturno") ? '#E69F00' : '#2C7BB6') }
+    };
+  });
+  Plotly.newPlot('scatterChart', scatterTraces, {
+    margin: {t:20, b:45, l:45, r:15},
+    xaxis: {title: 'Tiempo Alistamiento / Setup (min)'},
+    yaxis: {title: 'Tiempo Ciclo Total (min)'},
+    legend: {orientation: 'h', y: -0.25}
+  }, {responsive: true});
+
+  // Pareto
+  const failMap = {};
+  df.filter(d=>d.falla!=="Ninguna").forEach(d => { failMap[d.falla] = (failMap[d.falla]||0) + d.costo; });
+  const sortedFails = Object.entries(failMap).sort((a,b)=>a[1]-b[1]);
+  Plotly.newPlot('paretoChart', [{
+    x: sortedFails.map(x=>x[1]/1000),
+    y: sortedFails.map(x=>x[0]),
+    type: 'bar',
+    orientation: 'h',
+    marker: { color: '#1B365D' }
+  }], {
+    margin: {t:15, b:40, l:145, r:15},
+    xaxis: {title: 'Sobrecosto (Miles de COP)'}
+  }, {responsive: true});
+
+  // Table
+  const tbody = document.getElementById("dataTableBody");
+  tbody.innerHTML = df.map(d => `
+    <tr>
+      <td><strong>${d.id}</strong></td>
+      <td>${d.fecha}</td>
+      <td>${d.turno}</td>
+      <td>${d.linea}</td>
+      <td>${d.setup}m</td>
+      <td><span class="${d.ciclo>45?'tag-fail':'tag-ok'}">${d.ciclo}m</span></td>
+      <td>${d.falla}</td>
+      <td>$${d.costo.toLocaleString("es-CO")}</td>
+    </tr>
+  `).join("");
+}
+
+updateDashboard();
+</script>
+</body>
+</html>
